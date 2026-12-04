@@ -379,8 +379,10 @@ export function register(on: any, opts: Options) {
   });
 
   // In the terminal the band sits on the line under the prompt, below the permission mode ("auto mode"): the hint line
-  // is drawn as Claude Code draws it, and the band under it.
+  // is drawn as Claude Code draws it, and the band under it. The desktop app draws a hint line too, but there the band
+  // is above the prompt, so it is left alone.
   on('ui.render', { component: 'PromptHint' }, async ($: any, e: any, next: any) => {
+    if (e.surface !== 'terminal') return next(e);
     const elements = $.ui.resolve(e);
     const columns = Math.max(40, (e.viewport?.columns ?? 120) - 4);
     return elements.Box({ flexDirection: 'column', children: [await next(e), renderBand(elements, snapshot(), actionsOf($), columns)] });

@@ -517,6 +517,10 @@ test('in the terminal the band leaves the space above the prompt; the desktop ap
   await above.unmount()
   const desktop = await $.ui.mount(DESKTOP_BAND)
   expect(await desktop.find({ type: 'Text', text: ' opus ' })).toBeDefined()
+  await desktop.unmount()
+  // The desktop app's own hint line under the prompt gets no second band.
+  const hint = await $.ui.mount({ ...HINT, surface: 'desktop' })
+  expect(await hint.find({ type: 'Text', text: ' opus ' })).toBeUndefined()
 })
 
 test('the band confirms the model the API reports answering, and the log keeps it', KEYS, async ($, on) => {
