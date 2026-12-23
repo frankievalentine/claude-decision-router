@@ -55,7 +55,7 @@ const el = {
 
 // --- A realistic session ---
 
-const ids = { opus: 'claude-opus-5-5' };
+const ids = { opus: 'claude-opus-5-6' };
 const features: Features = {
   difficulty: [0, 0, 0.05, 0.1, 0.85],
   confidence: 0.85,

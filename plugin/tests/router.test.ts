@@ -33,6 +33,9 @@ type Setup = {
   native?: string
   // Every model response carries an advisor call.
   advisor?: boolean
+  // Where the session draws, and how many prompts it has had: a terminal session under way when left out.
+  surfaces?: string[]
+  turns?: number
   // The model every reply reports answering: the one asked for when left out, none at all when null.
   answer?: string | null
 }
@@ -83,7 +86,7 @@ function stubs(on: any, setup: Setup) {
     },
   }))
   on('settings.read', () => ({ value: setup.settings ?? {} }))
-  on('session.model', () => ({ value: setup.native ?? 'claude-opus-5-5' }))
+  on('session.model', () => ({ value: setup.native ?? 'claude-opus-5-6' }))
   on('ui.toast', ($: any, e: any) => {
     seen.toasts.push(e.text)
     return { value: undefined }
@@ -117,7 +120,8 @@ function stubs(on: any, setup: Setup) {
     return e.command === 'fail' ? { result: 'boom', isError: true } : { result: 'ok' }
   })
   on('command.run', () => ({ text: '' }))
-  on('session.surfaces', () => ({ value: ['terminal'] }))
+  on('session.surfaces', () => ({ value: setup.surfaces ?? ['terminal'] }))
+  on('session.turns', () => ({ value: setup.turns ?? 1 }))
   on('ui.open', ($: any, e: any) => {
     seen.opened.push(e.id ?? e.options?.id ?? 'pane')
     return { value: { isPlaced: true } }
@@ -131,7 +135,7 @@ function stubs(on: any, setup: Setup) {
 }
 
 async function step($: any, turnId: string, index: number, effort = 'medium') {
-  const stream = $.turn.step({ turnId, index, model: 'claude-opus-5-5', messageCount: 1, effort })
+  const stream = $.turn.step({ turnId, index, model: 'claude-opus-5-6', messageCount: 1, effort })
   let s = await stream.next()
   while (s.done !== true) s = await stream.next()
   return s.value
@@ -181,7 +185,7 @@ test('route mode keeps an easy task on Haiku and sends a very hard one straight 
   expect(seen.models[0]).toBe('claude-haiku-5-5')
   setup.level = 4
   await turn($, 't2', 'redesign the scheduler to remove the race between workers')
-  expect(seen.models[1]).toBe('claude-opus-5-5')
+  expect(seen.models[1]).toBe('claude-opus-5-6')
   expect(seen.efforts[1]).toBe('xhigh')
 })
 
@@ -202,9 +206,9 @@ test('watch mode changes nothing but shows the pick', KEYS, async ($, on) => {
   await start($)
   await turn($, 't1', 'list the files')
   // The pick starts from the session's model and waits for a second answer before going down.
-  expect((await $.command.run({ command: 'router', args: 'status' })).text).toMatch(/^opus exploring → Opus 5\.5 · medium · watch only · … waiting to go down/)
+  expect((await $.command.run({ command: 'router', args: 'status' })).text).toMatch(/^opus exploring → Opus 5\.6 · medium · watch only · … waiting to go down/)
   await turn($, 't2', 'and the tests?')
-  expect(seen.models).toEqual(['claude-opus-5-5', 'claude-opus-5-5'])
+  expect(seen.models).toEqual(['claude-opus-5-6', 'claude-opus-5-6'])
   const status = await $.command.run({ command: 'router', args: 'status' })
   expect(status.text).toMatch(/^haiku exploring → Haiku 5\.5 · low · watch only · ↓ downgrade/)
 })
@@ -215,22 +219,22 @@ test('a continuation turn asks nothing and keeps the route', KEYS, async ($, on)
   await turn($, 't1', 'fix the flaky integration test')
   await turn($, 't2', '')
   expect(seen.bodies.length).toBe(1)
-  expect(seen.models).toEqual(['claude-opus-5-5', 'claude-opus-5-5'])
+  expect(seen.models).toEqual(['claude-opus-5-6', 'claude-opus-5-6'])
 })
 
 test('near the plan limit the top tier is capped', KEYS, async ($, on) => {
   const seen = stubs(on, { mode: 'route', level: 4, usage: 97 })
   await start($)
   await turn($, 't1', 'design a new storage engine')
-  expect(seen.models[0]).toBe('claude-sonnet-5-5')
+  expect(seen.models[0]).toBe('claude-sonnet-5-6')
 })
 
 test('ultrathink keeps its xhigh effort on a routed turn', KEYS, async ($, on) => {
-  const seen = stubs(on, { mode: 'route', level: 2, native: 'claude-sonnet-5-5' })
+  const seen = stubs(on, { mode: 'route', level: 2, native: 'claude-sonnet-5-6' })
   await start($)
   await $.turn.start({ turnId: 't1', text: 'ultrathink about this refactor' })
   await step($, 't1', 0, 'xhigh')
-  expect(seen.models[0]).toBe('claude-sonnet-5-5')
+  expect(seen.models[0]).toBe('claude-sonnet-5-6')
   expect(seen.efforts[0]).toBe('xhigh')
 })
 
@@ -241,8 +245,8 @@ test('repeated tool errors escalate mid-turn', KEYS, async ($, on) => {
   await step($, 't1', 0)
   for (let i = 0; i < 3; i += 1) await $.tool.call({ tool: 'Bash', command: 'fail' })
   await step($, 't1', 1)
-  expect(seen.models).toEqual(['claude-haiku-5-5', 'claude-sonnet-5-5'])
-  expect(seen.toasts).toContain('Model changed: Haiku 5.5 · low → Sonnet 5.5 · low · tool errors')
+  expect(seen.models).toEqual(['claude-haiku-5-5', 'claude-sonnet-5-6'])
+  expect(seen.toasts).toContain('Model changed: Haiku 5.5 · low → Sonnet 5.6 · low · tool errors')
 })
 
 test('a pick of the session\'s own tier leaves the request\'s model as it is', KEYS, async ($, on) => {
@@ -260,48 +264,48 @@ test('after /model, routing starts again from the model picked by hand', KEYS, a
   const seen = stubs(on, setup)
   await start($)
   await turn($, 't1', 'where is main?')
-  setup.native = 'claude-opus-5-5'
+  setup.native = 'claude-opus-5-6'
   await $.command.run({ command: 'model', args: 'opus', origin: { kind: 'composer' } })
   await $.command.run({ command: 'router', args: 'on' })
   // One easy answer does not undo the choice: Opus stays until a second one agrees.
   await turn($, 't2', 'and what calls it?')
-  expect(seen.models).toEqual(['claude-haiku-5-5', 'claude-opus-5-5'])
+  expect(seen.models).toEqual(['claude-haiku-5-5', 'claude-opus-5-6'])
 })
 
 // --- The advisor ---
 
 test('an advisor in the settings keeps routing and pins at or below it, and the status names it', KEYS, async ($, on) => {
-  const seen = stubs(on, { mode: 'route', level: 4, settings: { advisorModel: 'sonnet' }, native: 'claude-sonnet-5-5' })
+  const seen = stubs(on, { mode: 'route', level: 4, settings: { advisorModel: 'sonnet' }, native: 'claude-sonnet-5-6' })
   await start($)
   await turn($, 't1', 'design a new storage engine')
-  expect(seen.models[0]).toBe('claude-sonnet-5-5')
+  expect(seen.models[0]).toBe('claude-sonnet-5-6')
   const status = await $.command.run({ command: 'router', args: 'status' })
   expect(status.text).toMatch(/Advisor: Sonnet\. Routing stays at sonnet or below/)
   const pinned = await $.command.run({ command: 'router', args: 'pin opus' })
   expect(pinned.text).toBe('The next turn runs on sonnet: opus would run without the advisor (Sonnet).')
   await turn($, 't2', 'and the compaction')
-  expect(seen.models[1]).toBe('claude-sonnet-5-5')
+  expect(seen.models[1]).toBe('claude-sonnet-5-6')
 })
 
 test('setting an advisor with /advisor steps routing down to it', KEYS, async ($, on) => {
-  const setup: Setup = { mode: 'route', level: 4, native: 'claude-sonnet-5-5' }
+  const setup: Setup = { mode: 'route', level: 4, native: 'claude-sonnet-5-6' }
   const seen = stubs(on, setup)
   await start($)
   await turn($, 't1', 'design a new storage engine')
   setup.settings = { advisorModel: 'sonnet' }
   await $.command.run({ command: 'advisor', args: 'sonnet', origin: { kind: 'composer' } })
   await turn($, 't2', 'and the write-ahead log')
-  expect(seen.models).toEqual(['claude-opus-5-5', 'claude-sonnet-5-5'])
-  expect(seen.toasts.at(-1)).toMatch(/→ Sonnet 5\.5 .* advisor/)
+  expect(seen.models).toEqual(['claude-opus-5-6', 'claude-sonnet-5-6'])
+  expect(seen.toasts.at(-1)).toMatch(/→ Sonnet 5\.6 .* advisor/)
 })
 
 test('an advisor below the session model never runs, so it limits nothing', KEYS, async ($, on) => {
   const seen = stubs(on, { mode: 'route', level: 4, settings: { advisorModel: 'sonnet' } })
   await start($)
   await turn($, 't1', 'design a new storage engine')
-  expect(seen.models[0]).toBe('claude-opus-5-5')
+  expect(seen.models[0]).toBe('claude-opus-5-6')
   const status = await $.command.run({ command: 'router', args: 'status' })
-  expect(status.text).toMatch(/Advisor: Sonnet, which does not run beside Opus 5\.5, the session's model/)
+  expect(status.text).toMatch(/Advisor: Sonnet, which does not run beside Opus 5\.6, the session's model/)
 })
 
 test('the advisor turned off in the environment is ignored', KEYS, async ($, on) => {
@@ -309,12 +313,12 @@ test('the advisor turned off in the environment is ignored', KEYS, async ($, on)
     mode: 'route',
     level: 4,
     settings: { advisorModel: 'sonnet' },
-    native: 'claude-sonnet-5-5',
+    native: 'claude-sonnet-5-6',
     env: { CLAUDE_CODE_DISABLE_ADVISOR_TOOL: '1' },
   })
   await start($)
   await turn($, 't1', 'design a new storage engine')
-  expect(seen.models[0]).toBe('claude-opus-5-5')
+  expect(seen.models[0]).toBe('claude-opus-5-6')
 })
 
 test('a turn the advisor weighed in on does not escalate after tool errors', KEYS, async ($, on) => {
@@ -329,7 +333,7 @@ test('a turn the advisor weighed in on does not escalate after tool errors', KEY
 })
 
 test('an advisor seen in use but not in the settings holds routing at the session model', KEYS, async ($, on) => {
-  const setup: Setup = { mode: 'route', level: 0, native: 'claude-sonnet-5-5' }
+  const setup: Setup = { mode: 'route', level: 0, native: 'claude-sonnet-5-6' }
   const seen = stubs(on, setup)
   await start($)
   await turn($, 't1', 'where is main?')
@@ -338,7 +342,7 @@ test('an advisor seen in use but not in the settings holds routing at the sessio
   setup.level = 4
   await turn($, 't3', 'redesign the scheduler')
   // The Sonnet session moves down on the second easy answer.
-  expect(seen.models).toEqual(['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-sonnet-5-5'])
+  expect(seen.models).toEqual(['claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-sonnet-5-6'])
   const status = await $.command.run({ command: 'router', args: 'status' })
   expect(status.text).toMatch(/Advisor: on\. Routing stays at sonnet or below/)
 })
@@ -350,7 +354,7 @@ test('a model switch names the move and its evidence', KEYS, async ($, on) => {
   await turn($, 't1', 'list the routes')
   setup.level = 4
   await turn($, 't2', 'redesign the whole persistence layer')
-  expect(seen.toasts[0]).toMatch(/^Model changed: Haiku 5\.5 · low → Opus 5\.5 · xhigh · jump \(Clef Flash \d+% ≥ \d+%\)$/)
+  expect(seen.toasts[0]).toMatch(/^Model changed: Haiku 5\.5 · low → Opus 5\.6 · xhigh · jump \(Clef Flash \d+% ≥ \d+%\)$/)
 })
 
 test('a pin serves one turn without asking the decision model', KEYS, async ($, on) => {
@@ -361,7 +365,7 @@ test('a pin serves one turn without asking the decision model', KEYS, async ($, 
   await turn($, 't2', 'and what calls it?')
   await turn($, 't3', 'and where is it tested?')
   expect(seen.bodies.length).toBe(2)
-  expect(seen.models).toEqual(['claude-haiku-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'])
+  expect(seen.models).toEqual(['claude-haiku-5-5', 'claude-opus-5-6', 'claude-haiku-5-5'])
 })
 
 test('picking a model by hand pauses routing and is recorded', KEYS, async ($, on) => {
@@ -369,10 +373,10 @@ test('picking a model by hand pauses routing and is recorded', KEYS, async ($, o
   const seen = stubs(on, setup)
   await start($)
   await turn($, 't1', 'what does this flag do?')
-  setup.native = 'claude-opus-5-5'
+  setup.native = 'claude-opus-5-6'
   await $.command.run({ command: 'model', args: 'opus', origin: { kind: 'composer' } })
   await turn($, 't2', 'what about this one?')
-  expect(seen.models).toEqual(['claude-haiku-5-5', 'claude-opus-5-5'])
+  expect(seen.models).toEqual(['claude-haiku-5-5', 'claude-opus-5-6'])
   expect((seen.store.get('decision-router:journal') as any[])[0].outcome).toBe('override-up')
   expect((await $.command.run({ command: 'router', args: 'on' })).text).toMatch(/Routing is on/)
 })
@@ -389,7 +393,7 @@ test('a timeout names the host and keeps the model', KEYS, async ($, on) => {
   const stepping = step($, 't1', 0)
   await seen.clock.advance(3000)
   await stepping
-  expect(seen.models[0]).toBe('claude-opus-5-5')
+  expect(seen.models[0]).toBe('claude-opus-5-6')
   const log = await $.command.run({ command: 'router', args: 'log' })
   expect(log.text).toMatch(/error: timed out after 2\.5 s at api\.cloudflare\.com/)
 })
@@ -449,7 +453,7 @@ test('the band draws the meter, tier pill, activity, route, reason and readings'
   expect(pill?.props.backgroundColor).toBe('#e0708a')
   const activity = await ui.find({ type: 'Text', text: 'debugging → ' })
   expect(activity?.props.italic).toBe(true)
-  expect(await ui.find({ type: 'Text', text: 'Opus 5.5 · high' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Opus 5.6 · high' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '= fits' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'Balanced (default)' })).toBeDefined()
   expect((await ui.find({ type: 'Text', text: '10%' }))?.props.color).toBe('green')
@@ -487,6 +491,34 @@ test('the quick menu pins the next turn, switches modes, and turns routing back 
   seen.answers.push('Route: switch models')
   await ui.press({ key: 'details' })
   expect((seen.store.get('decision-router:mode') as any)?.mode).toBe('route')
+})
+
+test('in a new desktop chat, Router options opens Status and settings: there is no conversation to ask in yet', KEYS, async ($, on) => {
+  const setup: Setup = { mode: 'route', level: 0, surfaces: ['desktop'], turns: 0 }
+  const seen = stubs(on, setup)
+  engineDraws(on)
+  await start($)
+  const ui = await $.ui.mount(DESKTOP_BAND)
+  await ui.press({ key: 'details' })
+  expect(seen.asked.length).toBe(0)
+  expect(seen.opened).toEqual(['decision-router'])
+  // Once the conversation has started, the same button asks there again.
+  setup.turns = 1
+  seen.answers.push('Watch: show picks only')
+  await ui.press({ key: 'details' })
+  expect(seen.asked.length).toBe(1)
+  expect(seen.opened.length).toBe(1)
+  expect((seen.store.get('decision-router:mode') as any)?.mode).toBe('watch')
+})
+
+test('a new terminal session still gets the quick menu', KEYS, async ($, on) => {
+  const seen = stubs(on, { mode: 'route', level: 0, turns: 0 })
+  engineDraws(on)
+  await start($)
+  const ui = await $.ui.mount(HINT)
+  await ui.press({ key: 'details' })
+  expect(seen.asked.length).toBe(1)
+  expect(seen.opened.length).toBe(0)
 })
 
 test('dismissing the quick menu changes nothing', KEYS, async ($, on) => {
@@ -535,26 +567,27 @@ test('the band confirms the model the API reports answering, and the log keeps i
   expect(status.text).toMatch(/^haiku exploring → Haiku 5\.5 · low ✓ · /)
   const [record] = seen.store.get('decision-router:journal') as any[]
   expect(record.answered).toBe('claude-haiku-5-5-20261101')
+  expect(record.session).toBe('claude-haiku-5-5')
   const pane = await $.ui.mount(PANE)
   expect(await pane.find({ type: 'Text', text: ' · as reported by the API' })).toBeDefined()
 })
 
 test('a reply from another model than the one asked for is flagged, not confirmed', KEYS, async ($, on) => {
-  stubs(on, { mode: 'route', level: 0, answer: 'claude-sonnet-5-5', native: 'claude-haiku-5-5' })
+  stubs(on, { mode: 'route', level: 0, answer: 'claude-sonnet-5-6', native: 'claude-haiku-5-5' })
   engineDraws(on)
   await start($)
   await turn($, 't1', 'where is parseConfig defined?')
   const band = await $.ui.mount(DESKTOP_BAND)
   expect(await band.find({ type: 'Text', text: ' ✓' })).toBeUndefined()
-  expect((await band.find({ type: 'Text', text: '⚠ answered by Sonnet 5.5' }))?.props.color).toBe('#f0b429')
+  expect((await band.find({ type: 'Text', text: '⚠ answered by Sonnet 5.6' }))?.props.color).toBe('#f0b429')
   // The flag leads: where the band is narrow, the model asked for drops first.
   const narrow = await $.ui.mount({ ...DESKTOP_BAND, props: { ...DESKTOP_BAND.props, bodyColumns: 40 } })
-  expect(await narrow.find({ type: 'Text', text: '⚠ answered by Sonnet 5.5' })).toBeDefined()
+  expect(await narrow.find({ type: 'Text', text: '⚠ answered by Sonnet 5.6' })).toBeDefined()
   expect(await narrow.find({ type: 'Text', text: 'Haiku 5.5 · low' })).toBeUndefined()
   const pane = await $.ui.mount(PANE)
   expect(await pane.find({ type: 'Text', text: /not the Haiku 5\.5 asked for/ })).toBeDefined()
   const log = await $.command.run({ command: 'router', args: 'log' })
-  expect(log.text).toMatch(/ran Sonnet 5\.5/)
+  expect(log.text).toMatch(/ran Sonnet 5\.6/)
 })
 
 test('without a reported model nothing is confirmed, and watching never shows a check', KEYS, async ($, on) => {
@@ -576,7 +609,7 @@ test('without a reported model nothing is confirmed, and watching never shows a 
   expect(await watching.find({ type: 'Text', text: ' ✓' })).toBeUndefined()
   // The session's own model ran: the log keeps it, and the pane says so without a check.
   const records = seen.store.get('decision-router:journal') as any[]
-  expect(records[records.length - 1].answered).toBe('claude-opus-5-5')
+  expect(records[records.length - 1].answered).toBe('claude-opus-5-6')
   expect(records[0].answered).toBeUndefined()
 })
 
@@ -610,7 +643,7 @@ test('a narrow band drops readings before the route', KEYS, async ($, on) => {
   await start($)
   await turn($, 't1', 'debug the deadlock in the cache layer')
   const ui = await $.ui.mount({ ...HINT, viewport: { columns: 54, rows: 40 } })
-  expect(await ui.find({ type: 'Text', text: 'Opus 5.5 · high' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Opus 5.6 · high' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'Balanced (default)' })).toBeUndefined()
 })
 
@@ -782,7 +815,7 @@ test('a task split between two levels of the same tier is not low confidence', K
 })
 
 test('a split between tiers is low confidence, and the journal keeps which way the model leaned', KEYS, async ($, on) => {
-  const seen = stubs(on, { mode: 'route', fetch: withAnswers(SPLIT_TIERS), native: 'claude-sonnet-5-5' })
+  const seen = stubs(on, { mode: 'route', fetch: withAnswers(SPLIT_TIERS), native: 'claude-sonnet-5-6' })
   await start($)
   await turn($, 't1', 'rework the sync engine')
   const [record] = seen.store.get('decision-router:journal') as any[]
@@ -873,7 +906,7 @@ test('the pane shows the next turn, why, pins with odds, session, plan and conte
   expect(await ui.find({ type: 'Text', text: 'ROUTING' })).toBeDefined()
   expect(await ui.find({ key: 'mode-route' })).toBeDefined()
   expect((await ui.find({ type: 'Text', text: /^Clef Flash ready · \d+ ms$/ }))?.props.color).toBe('green')
-  expect(await ui.find({ type: 'Text', text: 'Opus 5.5 · high' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Opus 5.6 · high' })).toBeDefined()
   expect((await ui.find({ type: 'Text', text: 'debugging' }))?.props.color).toBe('#d77757')
   expect(await ui.find({ type: 'Text', text: 'the current model fits' })).toBeDefined()
   expect((await ui.find({ key: 'pin-opus' }))?.props.label).toBe('opus 100%')
@@ -912,7 +945,7 @@ function subagents(on: any) {
   const started: any[] = []
   on('agent.spawn', ($: any, e: any) => {
     started.push(e)
-    return { model: e.model ?? 'claude-sonnet-5-5', agentId: `agent-${started.length}` }
+    return { model: e.model ?? 'claude-sonnet-5-6', agentId: `agent-${started.length}` }
   })
   return started
 }
@@ -955,7 +988,7 @@ test('a watched subagent starts exactly as asked, on its usual model', KEYS, asy
   await watching($)
   const result = await spawn($, 'general-purpose', 'rename a variable')
   await settle(seen)
-  expect(result.model).toBe('claude-sonnet-5-5')
+  expect(result.model).toBe('claude-sonnet-5-6')
   expect(started[0].model).toBeUndefined()
   expect(started[0].prompt).toBe('rename a variable')
   const [r] = spawnLog(seen)
@@ -1094,7 +1127,7 @@ test('failures while watching subagents do not pause main routing', KEYS, async 
   // Two answers in a row move the Opus session down: main routing was never paused.
   await turn($, 't1', 'where is parseConfig?')
   await turn($, 't2', 'and where is it called?')
-  expect(seen.models.slice(-2)).toEqual(['claude-opus-5-5', 'claude-haiku-5-5'])
+  expect(seen.models.slice(-2)).toEqual(['claude-opus-5-6', 'claude-haiku-5-5'])
 })
 
 test('tokens and tool errors are added up per subagent and saved when it finishes', KEYS, async ($, on) => {
@@ -1105,7 +1138,7 @@ test('tokens and tool errors are added up per subagent and saved when it finishe
   await watching($)
   const { agentId } = await spawn($, 'Explore')
   await settle(seen)
-  const stream = $.turn.step({ turnId: 'sub', index: 0, model: 'claude-sonnet-5-5', messageCount: 1, agentId })
+  const stream = $.turn.step({ turnId: 'sub', index: 0, model: 'claude-sonnet-5-6', messageCount: 1, agentId })
   let s = await stream.next()
   while (s.done !== true) s = await stream.next()
   await $.tool.call({ tool: 'Bash', command: 'fail', agentId })
@@ -1139,10 +1172,10 @@ test('watching stays out of the main log, and a subagent\'s request leaves the m
   await spawn($, 'general-purpose')
   await settle(seen)
   expect(seen.store.get('decision-router:journal')).toBeUndefined()
-  const stream = $.turn.step({ turnId: 'sub', index: 0, model: 'claude-sonnet-5-5', messageCount: 1, agentId: 'agent-1' })
+  const stream = $.turn.step({ turnId: 'sub', index: 0, model: 'claude-sonnet-5-6', messageCount: 1, agentId: 'agent-1' })
   let s = await stream.next()
   while (s.done !== true) s = await stream.next()
-  expect(seen.models).toEqual(['claude-sonnet-5-5'])
+  expect(seen.models).toEqual(['claude-sonnet-5-6'])
 })
 
 test('turning watching off clears the line and stops new records', KEYS, async ($, on) => {
@@ -1186,15 +1219,15 @@ test('a subagent\'s own turn sends nothing and leaves the main turn\'s state alo
   await seen.clock.advance(0)
   expect(seen.bodies.length).toBe(asked)
   await step($, 't1', 1)
-  expect(seen.models[1]).toBe('claude-opus-5-5')
+  expect(seen.models[1]).toBe('claude-opus-5-6')
 })
 
 // --- Routing subagents ---
 
 const routing = async ($: any) => $.command.run({ command: 'router', args: 'subagents on' })
-const onSonnet = { parentModel: 'claude-sonnet-5-5' }
+const onSonnet = { parentModel: 'claude-sonnet-5-6' }
 async function subStep($: any, agentId: string, effort = 'medium') {
-  const stream = $.turn.step({ turnId: `sub-${agentId}`, index: 0, model: 'claude-sonnet-5-5', messageCount: 1, agentId, effort })
+  const stream = $.turn.step({ turnId: `sub-${agentId}`, index: 0, model: 'claude-sonnet-5-6', messageCount: 1, agentId, effort })
   let s = await stream.next()
   while (s.done !== true) s = await stream.next()
 }
@@ -1240,9 +1273,9 @@ test('on: a hard task stays at the model it would have used, and never goes abov
   await start($)
   await routing($)
   await spawn($, 'general-purpose', 'redesign the scheduler', onSonnet)
-  expect(await ranOn($, seen, 'agent-1')).toBe('claude-sonnet-5-5')
-  await spawn($, 'general-purpose', 'redesign the scheduler', { parentModel: 'claude-opus-5-5' })
-  expect(await ranOn($, seen, 'agent-2')).toBe('claude-opus-5-5')
+  expect(await ranOn($, seen, 'agent-1')).toBe('claude-sonnet-5-6')
+  await spawn($, 'general-purpose', 'redesign the scheduler', { parentModel: 'claude-opus-5-6' })
+  expect(await ranOn($, seen, 'agent-2')).toBe('claude-opus-5-6')
   expect(spawnLog(seen).map((r) => r.pick)).toEqual(['sonnet', 'opus'])
 })
 
@@ -1252,7 +1285,7 @@ test('on: security-sensitive work keeps its Sonnet floor', KEYS, async ($, on) =
   await start($)
   await routing($)
   await spawn($, 'general-purpose', 'rotate the signing key', onSonnet)
-  expect(await ranOn($, seen, 'agent-1')).toBe('claude-sonnet-5-5')
+  expect(await ranOn($, seen, 'agent-1')).toBe('claude-sonnet-5-6')
   expect(seen.bodies.length).toBe(1)
 })
 
@@ -1287,7 +1320,7 @@ test('on: a session that forces one subagent model is left alone, and a default 
   const started = subagents(on)
   await start($)
   await routing($)
-  await spawn($, 'general-purpose', 'hard', { parentModel: 'claude-opus-5-5' })
+  await spawn($, 'general-purpose', 'hard', { parentModel: 'claude-opus-5-6' })
   expect(await ranOn($, seen, 'agent-1')).toBe('claude-haiku-5-5')
   expect(seen.bodies.length).toBe(1)
 })
@@ -1377,7 +1410,7 @@ test('on: three tool errors move a subagent up one tier, within its ceiling', KE
   for (let i = 0; i < 3; i += 1) await $.tool.call({ tool: 'Bash', command: 'fail', agentId })
   await subStep($, agentId)
   await subStep($, agentId)
-  expect(seen.models).toEqual(['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-5'])
+  expect(seen.models).toEqual(['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-sonnet-5-6'])
   await $.turn.complete({ turnId: `sub-${agentId}`, agentId, answer: 'done', durationMs: 1, isAborted: false, reason: 'answer' })
   expect(spawnLog(seen)[0].escalated).toBe(true)
   const report = await $.command.run({ command: 'router', args: 'subagents' })
@@ -1392,7 +1425,7 @@ test('on: a subagent already at its ceiling stays there after tool errors', KEYS
   const { agentId } = await spawn($, 'general-purpose', 'hard', onSonnet)
   for (let i = 0; i < 3; i += 1) await $.tool.call({ tool: 'Bash', command: 'fail', agentId })
   await subStep($, agentId)
-  expect(seen.models).toEqual(['claude-sonnet-5-5'])
+  expect(seen.models).toEqual(['claude-sonnet-5-6'])
   expect(spawnLog(seen)[0].escalated).toBeUndefined()
 })
 
@@ -1423,7 +1456,7 @@ test('on: turning it off stops rewriting a running subagent\'s requests', KEYS, 
   const { agentId } = await spawn($, 'general-purpose', 'task', onSonnet)
   await $.command.run({ command: 'router', args: 'subagents off' })
   await subStep($, agentId)
-  expect(seen.models).toEqual(['claude-sonnet-5-5'])
+  expect(seen.models).toEqual(['claude-sonnet-5-6'])
 })
 
 test('the desktop pane draws its own layout: status first, cards, drawn bars, no plan usage', KEYS, async ($, on) => {
@@ -1440,7 +1473,7 @@ test('the desktop pane draws its own layout: status first, cards, drawn bars, no
   expect((await ui.find({ key: 'mode-route' }))?.props.variant).toBe('primary')
   // The turn: a tier tag, the model as a heading, and the API's confirmation.
   expect((await ui.find({ type: 'Text', text: ' Opus ' }))?.props.backgroundColor).toBe('#e0708a')
-  expect((await ui.find({ type: 'Text', text: 'Opus 5.5' }))?.props.size).toBe('heading')
+  expect((await ui.find({ type: 'Text', text: 'Opus 5.6' }))?.props.size).toBe('heading')
   expect((await ui.find({ type: 'Text', text: '✓ Answered' }))?.props.color).toBe('green')
   // Pins name the models in capitals.
   expect((await ui.find({ key: 'pin-opus' }))?.props.label).toBe('Opus · 100%')
@@ -1502,10 +1535,10 @@ test('three tool errors on Opus never reach Fable while Fable is off, and nothin
   await start($)
   await $.turn.start({ turnId: 't1', text: 'redesign the scheduler' })
   await step($, 't1', 0)
-  expect(seen.models[0]).toBe('claude-opus-5-5')
+  expect(seen.models[0]).toBe('claude-opus-5-6')
   for (let i = 0; i < 3; i += 1) await $.tool.call({ tool: 'Bash', command: 'fail' })
   await step($, 't1', 1)
-  expect(seen.models[1]).toBe('claude-opus-5-5')
+  expect(seen.models[1]).toBe('claude-opus-5-6')
   // Watching: tool errors change nothing, say nothing and mark nothing.
   await $.command.run({ command: 'router', args: 'watch' })
   await turn($, 't2', 'fix the flaky test')
@@ -1526,7 +1559,7 @@ test('a pinned turn keeps its model after tool errors', KEYS, async ($, on) => {
   await step($, 't2', 0)
   for (let i = 0; i < 3; i += 1) await $.tool.call({ tool: 'Bash', command: 'fail' })
   await step($, 't2', 1)
-  expect(seen.models.slice(-2)).toEqual(['claude-opus-5-5', 'claude-opus-5-5'])
+  expect(seen.models.slice(-2)).toEqual(['claude-opus-5-6', 'claude-opus-5-6'])
 })
 
 test('a pin is refused while routing is off, and Fable cannot be pinned while it is off', KEYS, async ($, on) => {
@@ -1560,14 +1593,14 @@ test('a mode chosen against the current setting stands', { options: { ...KEYS.op
 })
 
 test('the session model is read again each turn, so the advisor check follows a switch made in the picker', KEYS, async ($, on) => {
-  const setup: Setup = { mode: 'route', level: 4, native: 'claude-opus-5-5', settings: { advisorModel: 'sonnet' } }
+  const setup: Setup = { mode: 'route', level: 4, native: 'claude-opus-5-6', settings: { advisorModel: 'sonnet' } }
   const seen = stubs(on, setup)
   await start($)
   // On Opus the Sonnet advisor does not run, so nothing caps the route.
   await turn($, 't1', 'redesign the scheduler')
-  expect(seen.models[0]).toBe('claude-opus-5-5')
+  expect(seen.models[0]).toBe('claude-opus-5-6')
   // Switched to Sonnet in the picker, without /model: now the advisor runs and caps routing at Sonnet.
-  setup.native = 'claude-sonnet-5-5'
+  setup.native = 'claude-sonnet-5-6'
   await turn($, 't2', 'redesign the scheduler again')
-  expect(seen.models[1]).toBe('claude-sonnet-5-5')
+  expect(seen.models[1]).toBe('claude-sonnet-5-6')
 })

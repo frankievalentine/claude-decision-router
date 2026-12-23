@@ -59,7 +59,7 @@ function stubs(on: any, server: Server, extraEnv: Record<string, string> = {}) {
   on('session.messages', () => ({ value: [] }))
   on('session.usage', () => ({ value: { startedAt: 0, context: { tokens: 1000, window: 1_000_000, percent: 1 }, rateLimits: [] } }))
   on('settings.read', () => ({ value: {} }))
-  on('session.model', () => ({ value: 'claude-opus-5-5' }))
+  on('session.model', () => ({ value: 'claude-opus-5-6' }))
   on('ui.toast', () => ({ value: undefined }))
   on('ui.log', () => ({ value: undefined }))
   on('http.fetch', ($: any, e: any) => {
@@ -77,7 +77,7 @@ function stubs(on: any, server: Server, extraEnv: Record<string, string> = {}) {
 
 async function turn($: any, turnId: string, text: string) {
   await $.turn.start({ turnId, text })
-  const stream = $.turn.step({ turnId, index: 0, model: 'claude-opus-5-5', messageCount: 1, effort: 'medium' })
+  const stream = $.turn.step({ turnId, index: 0, model: 'claude-opus-5-6', messageCount: 1, effort: 'medium' })
   let s = await stream.next()
   while (s.done !== true) s = await stream.next()
 }
@@ -97,14 +97,14 @@ test('llama-server warms up, then gets one /v1/systemone request per turn', LLAM
   // A single-model server needs no model name.
   expect(asks(seen)[0].body.model).toBeUndefined()
   // The Opus session moves down once two answers agree.
-  expect(seen.models).toEqual(['claude-opus-5-5', 'claude-haiku-5-5'])
+  expect(seen.models).toEqual(['claude-opus-5-6', 'claude-haiku-5-5'])
 })
 
 test('a very hard task from llama-server goes to Opus', LLAMA, async ($, on) => {
   const seen = stubs(on, { level: 4 })
   await start($)
   await turn($, 't1', 'redesign the storage engine')
-  expect(seen.models[0]).toBe('claude-opus-5-5')
+  expect(seen.models[0]).toBe('claude-opus-5-6')
 })
 
 test('a model name is sent when one is set', { options: { ...LLAMA.options, decision_model: 'clef-flash' } }, async ($, on) => {
@@ -132,7 +132,7 @@ test('a server that is not running a decision model says so', LLAMA, async ($, o
   await start($)
   await turn($, 't1', 'list the files')
   // No answer keeps the session's model.
-  expect(seen.models[0]).toBe('claude-opus-5-5')
+  expect(seen.models[0]).toBe('claude-opus-5-6')
   const log = await $.command.run({ command: 'router', args: 'log' })
   expect(log.text).toMatch(/HTTP 501 from 10\.0\.0\.9:9931: llama-server is not running a decision model \(Laya, Clef\)/)
 })

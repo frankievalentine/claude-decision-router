@@ -214,7 +214,7 @@ test('escalation moves up one tier and holds', async () => {
 })
 
 test('routes fall back when a model is not available', async () => {
-  expect(routeFor('fable', null, ['opus', 'sonnet'])?.model).toBe('claude-opus-5-5')
+  expect(routeFor('fable', null, ['opus', 'sonnet'])?.model).toBe('claude-opus-5-6')
   expect(routeFor('opus', features(3))?.effort).toBe('xhigh')
   expect(routeFor('haiku', features(0))?.effort).toBe('low')
   expect(tierOfModel('claude-sonnet-5-5[1m]')).toBe('sonnet')
@@ -498,6 +498,11 @@ test('advisor ranks go by version: an older model pairs with its own advisor', (
   // A Sonnet 5.5 advisor does not run beside an Opus 5.5 session.
   expect(advisorRuns('claude-sonnet-5-5', 'claude-opus-5-5')).toBe(false)
   expect(advisorRuns('sonnet', 'claude-sonnet-5')).toBe(true)
+  // Sonnet 5.6 refuses a Sonnet 5.5 advisor, so with one set routing stops below it. Every Opus 5 pairs with the others.
+  expect(advisorRuns('claude-sonnet-5-5', 'claude-sonnet-5-6')).toBe(false)
+  expect(advisorCeiling('claude-sonnet-5-5')).toBe('haiku')
+  expect(advisorCeiling('claude-sonnet-5-6')).toBe('sonnet')
+  expect(advisorRuns('claude-opus-5-5', 'claude-opus-5-6')).toBe(true)
 })
 
 test('a System One address typed bare gets its path', () => {

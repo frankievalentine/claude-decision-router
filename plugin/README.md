@@ -14,7 +14,7 @@ Quick questions go to a fast, light model. Hard problems go to a stronger one. A
 2. **The router picks Haiku, Sonnet, Opus or Fable** from that rating, your plan usage, and what you're already working on.
 3. **Claude answers on that model.** A short note tells you whenever the model changes, and why. Once the reply arrives, a check mark confirms the API reported that model answering it; if a different model answered, the router says so.
 
-It's careful about switching. It won't change models on a single message, it stays put in the middle of a task, and if the decision model can't be reached, your current model simply stays.
+It's careful about switching. One clear answer can move you up to a stronger model, but moving down takes two in a row. It never moves down in the middle of a task, and if the decision model can't be reached, your current model simply stays.
 
 ## Getting started
 
@@ -27,9 +27,17 @@ To get each new version automatically, turn on auto-update: run `/plugin`, open 
 
 Type `/router` at any time for a quick menu: switch modes, choose the model for your next message, or open **Status and settings**.
 
+## Try it
+
+Send these in a Sonnet session to see how the picks differ. What it picks depends on your decision model, your plan usage and what you were already doing.
+
+- `What does git stash pop do?` A quick question: it leans toward Haiku.
+- `Add a retry with backoff to the upload function and a test for it.` Everyday work: Sonnet fits.
+- `Two workers sometimes process the same job. Find the race condition across the queue, the lock and the scheduler, and fix it.` Hard work across several files: it leans toward Opus.
+
 ## Works in the terminal and the desktop app
 
-Decision Router works wherever Claude Code runs: the terminal, your editor, and the Code tab of the Claude desktop app. In the desktop app, the status line appears above the prompt after your first message. The app doesn't run `/router` commands, so click **Router options** on the status line instead, and choose the decision model in the plugin's settings (Customize > Plugins).
+Decision Router works wherever Claude Code runs: the terminal, your editor, and the Code tab of the Claude desktop app. In the desktop app, the status line appears above the prompt. The app doesn't run `/router` commands, so click **Router options** on the status line instead: in a new chat it opens Status and settings, and once the chat has started it opens the quick menu. Choose the decision model in the plugin's settings (Customize > Plugins).
 
 The model picker keeps showing the model you chose for the session, since the router changes the model one message at a time. A check mark on the status line confirms which model answered. It also works alongside Claude Code's `/advisor`: it never picks a model stronger than your advisor.
 
@@ -67,7 +75,17 @@ Decision Router is a hooks module: code that Claude Code runs at set points. Her
 
 **Environment variables it reads:** `CLAUDE_CODE_SUBAGENT_MODEL` and `CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, so subagent routing respects a model you set for subagents, and `CLAUDE_CODE_DISABLE_ADVISOR_TOOL`, so an advisor you turned off is not counted. Nothing else, and no keys.
 
-**What it keeps:** in Claude Code's plugin storage on your computer, your mode, the panel's choices (session row, Fable switch), the subagent mode, and a decision log and subagent log of labels and numbers.
+**What it keeps:** in Claude Code's plugin storage on your computer, your mode, the panel's choices (session row, Fable switch), the subagent mode, and a decision log and subagent log of labels and numbers, each holding its newest 400 records.
+
+## Troubleshooting
+
+- **A yellow warning naming the decision model**: it didn't answer, so your model stays as it is. The warning says why. In the terminal, run `/router test` to try it again, or `/router setup` to change it.
+- **"missing" a key or account ID**: add it in the plugin's settings (`/plugin` > decision-router > Configure options, or Customize > Plugins in the desktop app).
+- **It shows picks but never switches**: it is in **Watch only** mode. Choose **Switch models** in Status and settings, or run `/router route`.
+- **Routing is paused**: you picked a model with `/model`. Click **Turn on** on the status line, or run `/router on`.
+- **`/router` does nothing in the desktop app**: the app doesn't run plugin commands. Use **Router options** on the status line.
+
+Still stuck? [Open an issue](https://github.com/frankievalentine/claude-decision-router/issues).
 
 ## Learn more
 

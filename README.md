@@ -48,9 +48,9 @@ The router starts in **Watch only** mode: the band shows what it would pick and 
 | `/router pane` | Status and settings: the current pick, the decision log and tuning |
 | `/router subagents on` | Let the router pick for subagents too (off by default) |
 
-It switches carefully: never on a single answer, not when it would throw away a long cached conversation, and toward cheaper models as your plan limits fill. If the decision model can't be reached or isn't sure, your model stays. `/model` pauses the router. With Claude Code's `/advisor`, it never picks a model stronger than your advisor. Once the reply arrives, a check mark on the band confirms the API reported the routed model answered it.
+It switches carefully. One clear answer can move you up; moving down takes two in a row. The longer the cached conversation a switch would throw away, the more evidence it needs, and it leans toward cheaper models as your plan limits fill. If the decision model can't be reached or isn't sure, your model stays. `/model` pauses the router. With Claude Code's `/advisor`, it never picks a model stronger than your advisor. Once the reply arrives, a check mark on the band confirms the API reported the routed model answered it.
 
-**In the desktop app** the band sits above the prompt and appears after your first message. The app doesn't run `/router` commands: use **Router options** on the band, and the plugin's settings to choose the decision model.
+**In the desktop app** the band sits above the prompt. The app doesn't run `/router` commands: use **Router options** on the band, which opens Status and settings in a new chat and the quick menu once the chat has started, and the plugin's settings to choose the decision model.
 
 ## Screenshots
 
@@ -70,4 +70,15 @@ Your prompt goes to the decision model you choose: it stays on your server with 
 - **Reference:** [plugin/docs/REFERENCE.md](plugin/docs/REFERENCE.md) covers the switching policy, every decision model (including SGLang), every setting and the source layout.
 - **Develop:** run `claude --plugin-dir ./plugin`, which hot-reloads your edits. In `plugin/`, `claude plugin test` runs the tests and `claude plugin validate .` checks the plugin; `scripts/render-docs.sh` regenerates the terminal screenshots. Bump the version in `plugin/.claude-plugin/plugin.json` with each change, because `claude plugin update` compares versions.
 
-MIT, see [plugin/LICENSE](plugin/LICENSE). The switching policy and the band's design build on [claude-router](https://github.com/alexei-led/claude-router) by Alexei Ledenev (MIT).
+## More from me
+
+I build open source tools for running your own stack and working with coding agents.
+
+- [Scrollback](https://github.com/frankievalentine/Scrollback): your coding-agent sessions in one place, with short summaries
+- [Powerhouse](https://github.com/frankievalentine/powerhouse): your team's own AI agents on Cloudflare Workers
+- [Runyard](https://github.com/frankievalentine/runyard): a dashboard for self-hosted CI runners
+- [Deku](https://github.com/frankievalentine/deku): a lightweight platform for running apps on your own server
+
+## License
+
+MIT, see [LICENSE](LICENSE). The switching policy and the band's design build on [claude-router](https://github.com/alexei-led/claude-router) by Alexei Ledenev (MIT).

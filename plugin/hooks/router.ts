@@ -424,6 +424,7 @@ function actionsOf($: any): Actions {
 // The quick menu, in Claude Code's own question dialog: numbered, answered from the keyboard. Pin next turn asks a
 // second question for the tier. Dismissing it changes nothing.
 async function openMenu($: any) {
+  if (await isNewDesktopChat($)) return openPane($);
   let step = mainMenu(snapshot());
   for (let i = 0; i < 2; i += 1) {
     let answer: string;
@@ -444,6 +445,13 @@ async function openMenu($: any) {
     else await openPane($);
     return;
   }
+}
+
+// The desktop app starts Claude Code ahead of a new chat's first message, so the band is there before the conversation
+// is. A question is asked in the conversation, so until it exists the button opens the pane, which has every control.
+async function isNewDesktopChat($: any): Promise<boolean> {
+  if (!(await $.session.surfaces()).includes('desktop')) return false;
+  return (await $.session.turns()) === 0;
 }
 
 // The plugin was called router-enhanced before 0.6. Its saved mode, band layout and decision log move to the new keys
@@ -1020,7 +1028,7 @@ async function record(
   preference: Preference,
   contextTokens: number | null,
 ) {
-  journal = append(journal, recordOf({ at: Date.now(), mode, decision, features: f, usedPercent, windows, latencyMs, error, preference, contextTokens }));
+  journal = append(journal, recordOf({ at: Date.now(), mode, session: nativeModel, decision, features: f, usedPercent, windows, latencyMs, error, preference, contextTokens }));
   await $.store.set(JOURNAL_KEY, journal);
 }
 

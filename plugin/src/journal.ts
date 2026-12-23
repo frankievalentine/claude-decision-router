@@ -28,6 +28,8 @@ export type JournalRecord = {
   sevenDay?: number | null;
   /** The model the API reported answering the turn's latest reply. Absent before 0.12.1 and for a turn with no reply. */
   answered?: string | null;
+  /** The session's own model, which would have run without the router. Absent before 0.14. */
+  session?: string | null;
   /**
    * The rest of what a decision needs to be worked out again under other settings: the decision model's answers
    * (rounded), the Priority, and the context size that set the cache bar. Absent before 0.13; `answers` is null
@@ -68,6 +70,7 @@ export const MAX_RECORDS = 400;
 export function recordOf(args: {
   at: number;
   mode: Mode;
+  session?: string | null;
   decision: Decision;
   features: Features | null;
   usedPercent: number | null;
@@ -95,6 +98,7 @@ export function recordOf(args: {
     lean: args.decision.distribution ? mostLikely(args.decision.distribution) : null,
     fiveHour: args.windows?.fiveHour ?? null,
     sevenDay: args.windows?.sevenDay ?? null,
+    session: args.session ?? null,
     answers: f ? answersOf(f) : null,
     ...(args.preference ? { preference: args.preference } : {}),
     contextTokens: args.contextTokens ?? null,

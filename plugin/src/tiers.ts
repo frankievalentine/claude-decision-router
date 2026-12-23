@@ -5,8 +5,8 @@ export const EFFORTS: readonly Effort[] = ['low', 'medium', 'high', 'xhigh', 'ma
 
 export const MODEL_IDS: Record<Tier, string> = {
   haiku: 'claude-haiku-5-5',
-  sonnet: 'claude-sonnet-5-5',
-  opus: 'claude-opus-5-5',
+  sonnet: 'claude-sonnet-5-6',
+  opus: 'claude-opus-5-6',
   fable: 'claude-fable-5-2',
 };
 
@@ -53,8 +53,11 @@ const ADVISOR_RANK: Record<string, number> = {
   'claude-opus-4-7': 5,
   'claude-opus-4-8': 5,
   'claude-sonnet-5-5': 6,
+  // From the advisor tool's published pairs: Sonnet 5.6 takes itself or any Opus 5 as its advisor, but not Sonnet 5.5.
+  'claude-sonnet-5-6': 6.5,
   'claude-opus-5': 7,
   'claude-opus-5-5': 7,
+  'claude-opus-5-6': 7,
   'claude-fable-5': 8,
   'claude-mythos-5': 8,
   'claude-fable-5-1': 9,

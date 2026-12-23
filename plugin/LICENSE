@@ -1,10 +1,7 @@
 MIT License
 
-Copyright (c) 2026 claude-decision-router contributors
-
-The switching policy in src/policy.ts ports ideas from claude-router
-(https://github.com/alexei-led/claude-router), Copyright (c) Alexei Ledenev,
-also under the MIT License.
+Copyright (c) 2026 frankievalentine
+Copyright (c) 2026 Alexei Ledenev
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
